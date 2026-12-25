@@ -1,0 +1,785 @@
+---
+import type { CollectionEntry } from "astro:content";
+import "@fontsource-variable/jetbrains-mono";
+import { Icon } from "astro-icon/components";
+import { licenseConfig, profileConfig, siteConfig } from "../../config";
+import { formatDateToYYYYMMDD } from "../../utils/date-utils";
+import { getPostUrlBySlug, url } from "../../utils/url-utils";
+
+interface Props {
+	posts: CollectionEntry<"posts">[];
+}
+
+const { posts } = Astro.props;
+
+const navItems = [
+	{ label: "~/home", href: url("/"), external: false },
+	{ label: "~/archive", href: url("/archive/"), external: false },
+	{ label: "~/about", href: url("/about/"), external: false },
+	{
+		label: "~/github",
+		href: "https://github.com/sunz123",
+		external: true,
+	},
+];
+
+const postRows = posts.map((entry) => {
+	const words = (entry.body ?? "").replace(/\s+/g, "").length;
+	const minutes = Math.max(1, Math.round(words / 400));
+	return {
+		title: entry.data.title,
+		url: getPostUrlBySlug(entry.slug),
+		date: formatDateToYYYYMMDD(new Date(entry.data.published)),
+		category: entry.data.category ?? "misc",
+		tags: entry.data.tags ?? [],
+		description: entry.data.description ?? "",
+		minutes,
+		words,
+	};
+});
+
+const tagCount = new Set(postRows.flatMap((p) => p.tags)).size;
+const totalWords = postRows.reduce((acc, p) => acc + p.words, 0);
+const year = new Date().getFullYear();
+
+// status.json with tiny syntax highlighting
+const statusJson = JSON.stringify(
+	{
+		role: "计算机练习生",
+		posts: postRows.length,
+		tags: tagCount,
+		words: totalWords,
+		stack: ["C++", "Linux", "Web"],
+	},
+	null,
+	2,
+);
+const statusJsonHtml = statusJson
+	.replace(/&/g, "&amp;")
+	.replace(/</g, "&lt;")
+	.replace(/>/g, "&gt;")
+	.replace(
+		/"(?:[^"\\]|\\.)*"(\s*:)?|-?\d+/g,
+		(match, colon?: string) => {
+			if (/^-?\d+$/.test(match)) {
+				return `<span class="json-num">${match}</span>`;
+			}
+			if (colon) {
+				return `<span class="json-key">${match}</span><span class="json-punct">${colon}</span>`;
+			}
+			return `<span class="json-str">${match}</span>`;
+		},
+	);
+---
+
+<div class="terminal-home" data-terminal-home>
+	<div class="terminal-bg" aria-hidden="true"></div>
+
+	<div class="terminal-shell">
+		<header class="terminal-topbar">
+			<a href={url("/")} class="terminal-brand" aria-label={siteConfig.title}>
+				<span class="terminal-brand-mark">λ</span>
+				<span>leo@blog</span><span class="terminal-dim">:~$</span>
+			</a>
+			<nav class="terminal-nav" aria-label="Primary">
+				{navItems.map((item) => (
+					<a
+						href={item.href}
+						target={item.external ? "_blank" : undefined}
+						rel={item.external ? "noopener noreferrer" : undefined}
+						class:list={["terminal-nav-link", { active: item.label === "~/home" }]}
+					>
+						{item.label}
+						{item.external && (
+							<Icon
+								name="fa6-solid:arrow-up-right-from-square"
+								class="terminal-nav-ext"
+							/>
+						)}
+					</a>
+				))}
+			</nav>
+		</header>
+
+		<main class="terminal-main">
+			<!-- Hero terminal window -->
+			<section class="term-window term-hero" aria-label="Terminal intro">
+				<div class="term-titlebar">
+					<span class="term-dots" aria-hidden="true">
+						<i class="dot dot-red"></i>
+						<i class="dot dot-yellow"></i>
+						<i class="dot dot-green"></i>
+					</span>
+					<span class="term-title">leo@blog: ~ — zsh</span>
+					<span class="term-title-extra">80×24</span>
+				</div>
+				<div class="term-body">
+					<p class="term-line">
+						<span class="term-prompt">
+							<span class="term-user">leo@blog</span><span class="term-punct">:</span><span class="term-path">~</span><span class="term-punct">$</span>
+						</span>
+						<span class="term-cmd">whoami</span>
+					</p>
+					<p class="term-out">
+						Leo Sun<span class="term-punct"> — </span>{profileConfig.bio}
+					</p>
+					<p class="term-line">
+						<span class="term-prompt">
+							<span class="term-user">leo@blog</span><span class="term-punct">:</span><span class="term-path">~</span><span class="term-punct">$</span>
+						</span>
+						<span class="term-cmd">cat ./status.json</span>
+					</p>
+					<pre class="term-out term-json" set:html={statusJsonHtml} />
+					<p class="term-line">
+						<span class="term-prompt">
+							<span class="term-user">leo@blog</span><span class="term-punct">:</span><span class="term-path">~</span><span class="term-punct">$</span>
+						</span>
+						<span class="term-cmd">ls -la posts/</span>
+						<span class="term-cursor" aria-hidden="true"></span>
+					</p>
+				</div>
+			</section>
+
+			<!-- Post list as terminal output -->
+			<section class="term-window term-posts" aria-label="Latest posts">
+				<div class="term-titlebar">
+					<span class="term-dots" aria-hidden="true">
+						<i class="dot dot-red"></i>
+						<i class="dot dot-yellow"></i>
+						<i class="dot dot-green"></i>
+					</span>
+					<span class="term-title">~/posts — {postRows.length} entries</span>
+					<span class="term-title-extra">tail -f</span>
+				</div>
+				<div class="term-body term-list">
+					<p class="term-out term-list-head">
+						<span class="term-dim">#</span> <span class="term-green">DATE</span>
+						<span class="term-dim">/</span> <span class="term-green">TITLE</span>
+						<span class="term-dim">/</span> <span class="term-green">CATEGORY</span>
+						<span class="term-dim">/</span> <span class="term-green">TAGS</span>
+					</p>
+					{postRows.length === 0 && (
+						<p class="term-out term-dim">no posts yet — check back soon.</p>
+					)}
+					<ol class="term-post-list">
+						{postRows.map((post, index) => (
+							<li class="term-post-item">
+								<a href={post.url} class="term-post-link">
+									<span class="term-post-index">
+										[{String(index + 1).padStart(2, "0")}]
+									</span>
+									<span class="term-post-date">{post.date}</span>
+									<span class="term-post-title">{post.title}</span>
+									<span class="term-post-cat">{post.category}</span>
+									<span class="term-post-meta">
+										{post.words > 0
+											? `${post.minutes} min · ${post.words} chars`
+											: `${post.minutes} min`}
+									</span>
+									<span class="term-post-arrow" aria-hidden="true">→</span>
+								</a>
+								{(post.description || post.tags.length > 0) && (
+									<p class="term-post-sub">
+										{post.description && (
+											<span class="term-post-desc">{post.description}</span>
+										)}
+										{post.tags.map((tag) => (
+											<span class="term-tag">#{tag}</span>
+										))}
+									</p>
+								)}
+							</li>
+						))}
+					</ol>
+					<p class="term-line term-list-foot">
+						<span class="term-prompt">
+							<span class="term-user">leo@blog</span><span class="term-punct">:</span><span class="term-path">~</span><span class="term-punct">$</span>
+						</span>
+						<span class="term-dim">echo "thanks for stopping by"</span>
+						<span class="term-cursor" aria-hidden="true"></span>
+					</p>
+				</div>
+			</section>
+		</main>
+
+		<footer class="terminal-footer">
+			<span>© {year} {profileConfig.name}</span>
+			<span class="terminal-dim">·</span>
+			<span>built with Astro</span>
+			<span class="terminal-dim">·</span>
+			<span class="term-green">{licenseConfig.name}</span>
+			<span class="terminal-dim">·</span>
+			<a href={url("/rss.xml")} class="terminal-footer-link">~/rss</a>
+		</footer>
+	</div>
+</div>
+
+<style is:global>
+	.terminal-home {
+		--term-bg: #050807;
+		--term-panel: #0a100e;
+		--term-panel-2: #101814;
+		--term-border: #1c2622;
+		--term-border-soft: #141c19;
+		--term-text: #d7e0da;
+		--term-muted: #7f8f87;
+		--term-dim: #4d5c55;
+		--term-green: #3ddc84;
+		--term-green-soft: #8ff0b8;
+		--term-amber: #e2c08d;
+		--term-blue: #7fb6e8;
+		--term-red: #ff5f56;
+		--term-yellow: #ffbd2e;
+		--term-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace,
+			SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+		position: relative;
+		min-height: 100vh;
+		background: var(--term-bg);
+		color: var(--term-text);
+		font-family: var(--term-mono);
+		font-size: 15px;
+		line-height: 1.65;
+		overflow-x: hidden;
+		-webkit-font-smoothing: antialiased;
+	}
+
+	.terminal-home *,
+	.terminal-home *::before,
+	.terminal-home *::after {
+		box-sizing: border-box;
+	}
+
+	.terminal-bg {
+		position: fixed;
+		inset: 0;
+		pointer-events: none;
+		background:
+			radial-gradient(
+				900px 520px at 12% -10%,
+				rgba(61, 220, 132, 0.12),
+				transparent 60%
+			),
+			radial-gradient(
+				700px 420px at 100% 0%,
+				rgba(61, 220, 132, 0.05),
+				transparent 55%
+			),
+			linear-gradient(180deg, rgba(255, 255, 255, 0.015), transparent 30%);
+		z-index: 0;
+	}
+
+	.terminal-bg::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background-image: repeating-linear-gradient(
+			0deg,
+			rgba(61, 220, 132, 0.035) 0px,
+			rgba(61, 220, 132, 0.035) 1px,
+			transparent 1px,
+			transparent 3px
+		);
+		opacity: 0.35;
+		mix-blend-mode: screen;
+	}
+
+	.terminal-shell {
+		position: relative;
+		z-index: 1;
+		max-width: 1080px;
+		min-height: 100vh;
+		margin: 0 auto;
+		padding: 1.5rem 1.25rem 2.5rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+		animation: term-fade 0.55s ease both;
+	}
+
+	.terminal-topbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		flex-wrap: wrap;
+		padding: 0.35rem 0.25rem 0.9rem;
+		border-bottom: 1px dashed var(--term-border);
+	}
+
+	.terminal-brand {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.35rem;
+		color: var(--term-text);
+		text-decoration: none;
+		font-weight: 700;
+		letter-spacing: 0.02em;
+	}
+
+	.terminal-brand-mark {
+		color: var(--term-green);
+		font-size: 1.15rem;
+		text-shadow: 0 0 12px rgba(61, 220, 132, 0.55);
+	}
+
+	.terminal-dim {
+		color: var(--term-dim);
+	}
+
+	.terminal-nav {
+		display: flex;
+		align-items: center;
+		gap: 0.15rem;
+		flex-wrap: wrap;
+	}
+
+	.terminal-nav-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		padding: 0.25rem 0.55rem;
+		border-radius: 0.35rem;
+		color: var(--term-muted);
+		text-decoration: none;
+		font-size: 0.85rem;
+		transition: color 0.2s ease, background 0.2s ease;
+	}
+
+	.terminal-nav-link:hover {
+		color: var(--term-green);
+		background: rgba(61, 220, 132, 0.08);
+	}
+
+	.terminal-nav-link.active {
+		color: var(--term-green);
+		background: rgba(61, 220, 132, 0.1);
+	}
+
+	.terminal-nav-ext {
+		width: 0.65rem;
+		height: 0.65rem;
+		opacity: 0.6;
+	}
+
+	.terminal-main {
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+	}
+
+	.term-window {
+		background: linear-gradient(
+			180deg,
+			var(--term-panel-2),
+			var(--term-panel) 22%
+		);
+		border: 1px solid var(--term-border);
+		border-radius: 0.75rem;
+		overflow: hidden;
+		box-shadow:
+			0 24px 60px -30px rgba(0, 0, 0, 0.9),
+			0 0 0 1px rgba(0, 0, 0, 0.4) inset;
+	}
+
+	.term-titlebar {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0.6rem 0.9rem;
+		background: var(--term-panel-2);
+		border-bottom: 1px solid var(--term-border);
+		font-size: 0.78rem;
+		color: var(--term-muted);
+	}
+
+	.term-dots {
+		display: inline-flex;
+		gap: 0.4rem;
+	}
+
+	.dot {
+		width: 0.68rem;
+		height: 0.68rem;
+		border-radius: 999px;
+		display: inline-block;
+		opacity: 0.85;
+	}
+
+	.dot-red {
+		background: var(--term-red);
+	}
+
+	.dot-yellow {
+		background: var(--term-yellow);
+	}
+
+	.dot-green {
+		background: var(--term-green);
+	}
+
+	.term-title {
+		flex: 1;
+		text-align: center;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		letter-spacing: 0.02em;
+	}
+
+	.term-title-extra {
+		font-size: 0.7rem;
+		color: var(--term-dim);
+		display: none;
+	}
+
+	.term-body {
+		padding: 1.2rem 1.15rem 1.35rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+		overflow-x: auto;
+	}
+
+	.term-line,
+	.term-out {
+		margin: 0;
+		white-space: pre-wrap;
+		word-break: break-word;
+	}
+
+	.term-prompt {
+		margin-right: 0.65rem;
+		white-space: nowrap;
+	}
+
+	.term-user {
+		color: var(--term-green);
+		font-weight: 600;
+	}
+
+	.term-path {
+		color: var(--term-blue);
+	}
+
+	.term-punct {
+		color: var(--term-dim);
+	}
+
+	.term-cmd {
+		color: var(--term-text);
+	}
+
+	.term-out {
+		color: var(--term-muted);
+		padding-left: 1.15rem;
+		border-left: 2px solid var(--term-border-soft);
+	}
+
+	.term-json {
+		font-size: 0.86rem;
+		line-height: 1.55;
+		color: var(--term-dim);
+		padding-top: 0.1rem;
+		padding-bottom: 0.1rem;
+	}
+
+	.term-json .json-key {
+		color: var(--term-text);
+	}
+
+	.term-json .json-str {
+		color: var(--term-green-soft);
+	}
+
+	.term-json .json-num {
+		color: var(--term-amber);
+	}
+
+	.term-json .json-punct {
+		color: var(--term-dim);
+	}
+
+	.term-cursor {
+		display: inline-block;
+		width: 0.55rem;
+		height: 1.05em;
+		margin-left: 0.35rem;
+		vertical-align: text-bottom;
+		background: var(--term-green);
+		box-shadow: 0 0 10px rgba(61, 220, 132, 0.8);
+		animation: term-blink 1.1s steps(1, end) infinite;
+	}
+
+	.term-hero .term-body > .term-line:last-child {
+		margin-top: 0.35rem;
+	}
+
+	.term-list {
+		gap: 0.3rem;
+	}
+
+	.term-list-head {
+		border-left: 0;
+		padding-left: 0;
+		font-size: 0.76rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+	}
+
+	.term-green {
+		color: var(--term-green);
+	}
+
+	.term-post-list {
+		list-style: none;
+		margin: 0.25rem 0 0.35rem;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.term-post-item {
+		border-top: 1px dashed var(--term-border-soft);
+		padding: 0.55rem 0.4rem 0.55rem 0.15rem;
+		transition: background 0.18s ease;
+	}
+
+	.term-post-item:first-child {
+		border-top: 0;
+	}
+
+	.term-post-item:hover {
+		background: rgba(61, 220, 132, 0.045);
+	}
+
+	.term-post-link {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.4rem 0.75rem;
+		text-decoration: none;
+		color: var(--term-text);
+		font-size: 0.95rem;
+	}
+
+	.term-post-index {
+		color: var(--term-dim);
+		font-size: 0.8rem;
+	}
+
+	.term-post-date {
+		color: var(--term-muted);
+		font-size: 0.8rem;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.term-post-link > * {
+		min-width: 0;
+	}
+
+	.term-post-title {
+		color: var(--term-green-soft);
+		font-weight: 600;
+		overflow-wrap: anywhere;
+		transition: color 0.18s ease, text-shadow 0.18s ease;
+	}
+
+	.term-post-link:hover .term-post-title {
+		color: var(--term-green);
+		text-shadow: 0 0 14px rgba(61, 220, 132, 0.45);
+	}
+
+	.term-post-cat {
+		color: var(--term-amber);
+		font-size: 0.78rem;
+	}
+
+	.term-post-meta {
+		color: var(--term-dim);
+		font-size: 0.74rem;
+		margin-left: auto;
+		white-space: nowrap;
+	}
+
+	.term-post-arrow {
+		color: var(--term-green);
+		opacity: 0;
+		transform: translateX(-4px);
+		transition: opacity 0.18s ease, transform 0.18s ease;
+	}
+
+	.term-post-link:hover .term-post-arrow {
+		opacity: 1;
+		transform: translateX(0);
+	}
+
+	.term-post-sub {
+		margin: 0.2rem 0 0;
+		padding-left: 2.1rem;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem 0.5rem;
+		color: var(--term-muted);
+		font-size: 0.8rem;
+	}
+
+	.term-post-desc {
+		max-width: 100%;
+	}
+
+	.term-tag {
+		color: var(--term-green);
+		opacity: 0.75;
+		font-size: 0.76rem;
+	}
+
+	.term-list-foot {
+		border-top: 1px dashed var(--term-border-soft);
+		padding-top: 0.75rem;
+		margin-top: 0.25rem;
+		font-size: 0.85rem;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+	}
+
+	.terminal-footer {
+		margin-top: auto;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.85rem 0.25rem 0;
+		border-top: 1px dashed var(--term-border);
+		color: var(--term-muted);
+		font-size: 0.78rem;
+	}
+
+	.terminal-footer-link {
+		color: var(--term-muted);
+		text-decoration: none;
+		transition: color 0.18s ease;
+	}
+
+	.terminal-footer-link:hover {
+		color: var(--term-green);
+	}
+
+	.terminal-home a:focus-visible {
+		outline: 2px solid var(--term-green);
+		outline-offset: 2px;
+		border-radius: 0.25rem;
+	}
+
+	@keyframes term-blink {
+		0%,
+		49% {
+			opacity: 1;
+		}
+		50%,
+		100% {
+			opacity: 0;
+		}
+	}
+
+	@keyframes term-fade {
+		from {
+			opacity: 0;
+			transform: translateY(6px);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
+	}
+
+	@media (min-width: 768px) {
+		.terminal-shell {
+			padding: 2rem 2rem 3rem;
+			gap: 1.5rem;
+		}
+
+		.terminal-home {
+			font-size: 15.5px;
+		}
+
+		.term-title-extra {
+			display: inline;
+		}
+
+		.term-body {
+			padding: 1.4rem 1.5rem 1.6rem;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.terminal-home {
+			font-size: 14px;
+		}
+
+		.terminal-shell {
+			padding: 1rem 0.85rem 2rem;
+			gap: 1rem;
+		}
+
+		.terminal-topbar {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 0.5rem;
+			padding-bottom: 0.75rem;
+		}
+
+		.terminal-brand {
+			font-size: 0.95rem;
+		}
+
+		.terminal-nav {
+			width: 100%;
+			gap: 0.1rem;
+			margin-left: -0.45rem;
+		}
+
+		.terminal-nav-link {
+			padding: 0.25rem 0.45rem;
+			font-size: 0.78rem;
+		}
+
+		.term-body {
+			padding: 1rem 0.85rem 1.15rem;
+		}
+
+		.term-out {
+			padding-left: 0.8rem;
+		}
+
+		.term-prompt {
+			margin-right: 0.45rem;
+		}
+
+		.term-post-link {
+			gap: 0.25rem 0.6rem;
+		}
+
+		.term-post-meta {
+			margin-left: 0;
+			white-space: normal;
+		}
+
+		.term-post-sub {
+			padding-left: 1.4rem;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.terminal-shell {
+			animation: none;
+		}
+		.term-cursor {
+			animation: none;
+		}
+	}
+</style>
