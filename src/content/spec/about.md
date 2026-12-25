@@ -1,9 +1,9 @@
-# About
-This is the demo site for [Fuwari](https://github.com/saicaca/fuwari).
+这是练习两年半的计算机练习生。
 
-::github{repo="saicaca/fuwari"}
+:::note
 
-> ### Sources of images used in this site
-> - [Unsplash](https://unsplash.com/)
-> - [星と少女](https://www.pixiv.net/artworks/108916539) by [Stella](https://www.pixiv.net/users/93273965)
-> - [Rabbit - v1.4 Showcase](https://civitai.com/posts/586908) by [Rabbit_YourMajesty](https://civitai.com/user/Rabbit_YourMajesty)
+* 干什么只想干3天的白日梦狂想者。
+* 十八线不知名不熟练吉他手。
+* 欠缺五年，已然不惑。
+
+:::
