@@ -1,0 +1,39 @@
+---
+import TerminalLayout from "@layouts/TerminalLayout.astro";
+import { url } from "@utils/url-utils";
+---
+
+<TerminalLayout title="404" description="404 — page not found" active="">
+	<section class="term-window" aria-label="404">
+		<div class="term-titlebar">
+			<span class="term-dots" aria-hidden="true">
+				<i class="dot dot-red"></i>
+				<i class="dot dot-yellow"></i>
+				<i class="dot dot-green"></i>
+			</span>
+			<span class="term-title">~/404 — command not found</span>
+			<span class="term-title-extra">exit 127</span>
+		</div>
+		<div class="term-body">
+			<p class="term-line">
+				<span class="term-prompt">
+					<span class="term-user">leo@blog</span><span class="term-punct">:</span><span class="term-path">~</span><span class="term-punct">$</span>
+				</span>
+				<span class="term-cmd">cd ./this-page &amp;&amp; cat index.md</span>
+			</p>
+			<p class="term-out">
+				<span class="err">zsh: no such file or directory</span>
+			</p>
+			<p class="term-404-code">404</p>
+			<p class="term-404-cmd">
+				<span class="term-dim">//</span> the page you requested does not exist<span class="term-cursor" aria-hidden="true"></span>
+			</p>
+			<p class="term-back">
+				<a href={url("/")}>cd ~</a>
+				<a href={url("/archive/")}>cd ~/archive</a>
+				<a href={url("/tags/")}>cd ~/tags</a>
+				<a href={url("/search/")}>grep ~/search</a>
+			</p>
+		</div>
+	</section>
+</TerminalLayout>

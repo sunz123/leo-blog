@@ -1,32 +1,36 @@
 ---
 import type { GetStaticPaths } from "astro";
 import TerminalHome from "../components/home/TerminalHome.astro";
-import Pagination from "../components/control/Pagination.astro";
-import PostPage from "../components/PostPage.astro";
 import { PAGE_SIZE } from "../constants/constants";
-import MainGridLayout from "../layouts/MainGridLayout.astro";
-import Layout from "../layouts/Layout.astro";
+import TerminalLayout from "../layouts/TerminalLayout.astro";
 import { getSortedPosts } from "../utils/content-utils";
 
 export const getStaticPaths = (async ({ paginate }) => {
 	const allBlogPosts = await getSortedPosts();
 	return paginate(allBlogPosts, { pageSize: PAGE_SIZE });
 }) satisfies GetStaticPaths;
-// https://github.com/withastro/astro/issues/6507#issuecomment-1489916992
 
 const { page } = Astro.props;
-
-const len = page.data.length;
 const isHome = page.currentPage === 1;
 ---
 
-{isHome ? (
-	<Layout>
-		<TerminalHome posts={page.data} />
-	</Layout>
-) : (
-	<MainGridLayout>
-		<PostPage page={page}></PostPage>
-		<Pagination class="mx-auto onload-animation" page={page} style={`animation-delay: calc(var(--content-delay) + ${(len)*50}ms)`}></Pagination>
-	</MainGridLayout>
-)}
+<TerminalLayout active="home">
+	<TerminalHome posts={page.data} />
+	{!isHome && (
+		<nav class="term-pagination" aria-label="Pagination">
+			{page.url.prev ? (
+				<a href={page.url.prev}>← prev</a>
+			) : (
+				<span>← prev</span>
+			)}
+			<span class="term-dim">
+				page {page.currentPage} / {page.lastPage}
+			</span>
+			{page.url.next ? (
+				<a href={page.url.next}>next →</a>
+			) : (
+				<span>next →</span>
+			)}
+		</nav>
+	)}
+</TerminalLayout>

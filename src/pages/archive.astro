@@ -1,14 +1,17 @@
 ---
-import ArchivePanel from "@components/ArchivePanel.svelte";
+import TerminalArchive from "@components/TerminalArchive.astro";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
-import MainGridLayout from "@layouts/MainGridLayout.astro";
-import { getSortedPostsList } from "../utils/content-utils";
+import TerminalLayout from "@layouts/TerminalLayout.astro";
+import { getSortedPosts } from "../utils/content-utils";
 
-const sortedPostsList = await getSortedPostsList();
+const posts = await getSortedPosts();
 ---
 
-<MainGridLayout title={i18n(I18nKey.archive)}>
-    <ArchivePanel sortedPosts={sortedPostsList} client:only="svelte"></ArchivePanel>
-</MainGridLayout>
-
+<TerminalLayout
+	title={i18n(I18nKey.archive)}
+	description={`${i18n(I18nKey.archive)} - Leo's Blog`}
+	active="archive"
+>
+	<TerminalArchive posts={posts} />
+</TerminalLayout>

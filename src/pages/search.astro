@@ -1,0 +1,166 @@
+---
+import TerminalLayout from "@layouts/TerminalLayout.astro";
+---
+
+<TerminalLayout
+	title="Search"
+	description="Leo's Blog — full-text search"
+	active="search"
+>
+	<section class="term-window" aria-label="Search">
+		<div class="term-titlebar">
+			<span class="term-dots" aria-hidden="true">
+				<i class="dot dot-red"></i>
+				<i class="dot dot-yellow"></i>
+				<i class="dot dot-green"></i>
+			</span>
+			<span class="term-title">~/search — grep -ril "keyword" ./posts</span>
+			<span class="term-title-extra">pagefind</span>
+		</div>
+		<div class="term-body">
+			<p class="term-line">
+				<span class="term-prompt">
+					<span class="term-user">leo@blog</span><span class="term-punct">:</span><span class="term-path">~/search</span><span class="term-punct">$</span>
+				</span>
+				<span class="term-cmd">grep -ril</span>
+			</p>
+			<form class="term-search-form" role="search" data-search-form>
+				<span class="term-search-prompt">$</span>
+				<input
+					class="term-search-input"
+					type="search"
+					name="q"
+					placeholder="type a keyword... (e.g. unique_ptr, WSL, Hexo)"
+					autocomplete="off"
+					aria-label="Search keyword"
+					data-search-input
+				/>
+			</form>
+			<p class="term-search-status" data-search-status>
+				<span class="term-dim"># enter a keyword and press Enter</span>
+			</p>
+			<div class="term-search-results" data-search-results aria-live="polite"></div>
+			<p class="term-line term-list-foot">
+				<span class="term-prompt">
+					<span class="term-user">leo@blog</span><span class="term-punct">:</span><span class="term-path">~/search</span><span class="term-punct">$</span>
+				</span>
+				<span class="term-dim">echo "search index loaded from ~/pagefind"</span>
+				<span class="term-cursor" aria-hidden="true"></span>
+			</p>
+		</div>
+	</section>
+</TerminalLayout>
+
+<script is:inline>
+	(function () {
+		var input = document.querySelector("[data-search-input]");
+		var status = document.querySelector("[data-search-status]");
+		var resultsEl = document.querySelector("[data-search-results]");
+		if (!input || !status || !resultsEl) return;
+
+		var pagefindPromise = null;
+		var loadingIndex = false;
+
+		function loadPagefind() {
+			if (pagefindPromise) return pagefindPromise;
+			pagefindPromise = import("/pagefind/pagefind.js")
+				.then(function (pf) {
+					return pf;
+				})
+				.catch(function (err) {
+					console.error("pagefind load failed", err);
+					return null;
+				});
+			return pagefindPromise;
+		}
+
+		function escapeHtml(s) {
+			return String(s)
+				.replace(/&/g, "&amp;")
+				.replace(/</g, "&lt;")
+				.replace(/>/g, "&gt;");
+		}
+
+		function renderEmpty(message) {
+			status.textContent = message;
+			resultsEl.innerHTML = "";
+		}
+
+		async function runSearch(keyword) {
+			keyword = (keyword || "").trim();
+			if (!keyword) {
+				renderEmpty("# enter a keyword and press Enter");
+				return;
+			}
+			status.textContent = "grep -ril \"" + keyword + "\" ./posts ...";
+			resultsEl.innerHTML = "";
+			var pf = await loadPagefind();
+			if (!pf) {
+				renderEmpty("pagefind index unavailable — try a production build + preview");
+				return;
+			}
+			try {
+				var response = await pf.search(keyword);
+				var items = await Promise.all(
+					response.results.slice(0, 12).map(function (r) {
+						return r.data();
+					}),
+				);
+				if (!items.length) {
+					renderEmpty('grep: no matches for "' + keyword + '"');
+					return;
+				}
+				status.textContent =
+					'grep: "' +
+					keyword +
+					'" → ' +
+					items.length +
+					" match" +
+					(items.length === 1 ? "" : "es");
+				resultsEl.innerHTML = items
+					.map(function (item) {
+						var title =
+							(item.meta && item.meta.title) || item.url || "untitled";
+						var excerpt = item.excerpt || "";
+						return (
+							'<a class="term-search-result" href="' +
+							escapeHtml(item.url) +
+							'">' +
+							'<span class="term-search-result-title">' +
+							escapeHtml(title) +
+							"</span>" +
+							'<span class="term-search-result-url">' +
+							escapeHtml(item.url) +
+							"</span>" +
+							(excerpt
+								? '<span class="term-search-result-excerpt">' +
+								  excerpt +
+								  "</span>"
+								: "") +
+							"</a>"
+						);
+					})
+					.join("");
+			} catch (e) {
+				console.error(e);
+				renderEmpty("search failed — see console for details");
+			}
+		}
+
+		document.querySelector("[data-search-form]").addEventListener("submit", function (e) {
+			e.preventDefault();
+			runSearch(input.value);
+		});
+
+		var debounce;
+		input.addEventListener("input", function () {
+			clearTimeout(debounce);
+			debounce = setTimeout(function () {
+				runSearch(input.value);
+			}, 220);
+		});
+
+		loadPagefind();
+		runSearch(new URLSearchParams(window.location.search).get("q") || "");
+	})();
+</script>

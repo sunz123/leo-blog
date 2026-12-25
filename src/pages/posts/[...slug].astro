@@ -1,18 +1,11 @@
 ---
-import path from "node:path";
-import License from "@components/misc/License.astro";
-import Markdown from "@components/misc/Markdown.astro";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
-import MainGridLayout from "@layouts/MainGridLayout.astro";
+import TerminalLayout from "@layouts/TerminalLayout.astro";
 import { getSortedPosts } from "@utils/content-utils";
-import { getDir, getPostUrlBySlug } from "@utils/url-utils";
-import { Icon } from "astro-icon/components";
-import { licenseConfig } from "src/config";
-import ImageWrapper from "../../components/misc/ImageWrapper.astro";
-import PostMetadata from "../../components/PostMeta.astro";
-import { profileConfig, siteConfig } from "../../config";
-import { formatDateToYYYYMMDD } from "../../utils/date-utils";
+import { formatDateToYYYYMMDD } from "@utils/date-utils";
+import { getPostUrlBySlug, url } from "@utils/url-utils";
+import { licenseConfig, profileConfig, siteConfig } from "../../config";
 
 export async function getStaticPaths() {
 	const blogEntries = await getSortedPosts();
@@ -24,8 +17,12 @@ export async function getStaticPaths() {
 
 const { entry } = Astro.props;
 const { Content, headings } = await entry.render();
-
 const { remarkPluginFrontmatter } = await entry.render();
+
+const { words, minutes } = remarkPluginFrontmatter as {
+	words: number;
+	minutes: number;
+};
 
 const jsonLd = {
 	"@context": "https://schema.org",
@@ -42,95 +39,202 @@ const jsonLd = {
 	inLanguage: entry.data.lang
 		? entry.data.lang.replace("_", "-")
 		: siteConfig.lang.replace("_", "-"),
-	// TODO include cover image here
 };
+
+const tocHeadings = headings.filter(
+	(h) => h.depth >= 2 && h.depth <= 2 + (siteConfig.toc.depth - 1),
+);
+const postUrl = decodeURIComponent(Astro.url.toString());
+const category = entry.data.category || i18n(I18nKey.uncategorized);
+const tags = entry.data.tags ?? [];
+const updated =
+	entry.data.updated &&
+	entry.data.updated.getTime() !== entry.data.published.getTime()
+		? entry.data.updated
+		: null;
 ---
-<MainGridLayout banner={entry.data.image} title={entry.data.title} description={entry.data.description} lang={entry.data.lang} setOGTypeArticle={true} headings={headings}>
-    <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)}></script>
-    <div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative mb-4">
-        <div id="post-container" class:list={["card-base z-10 px-6 md:px-9 pt-6 pb-4 relative w-full ",
-            {}
-        ]}>
-            <!-- word count and reading time -->
-            <div class="flex flex-row text-black/30 dark:text-white/30 gap-5 mb-3 transition onload-animation">
-                <div class="flex flex-row items-center">
-                    <div class="transition h-6 w-6 rounded-md bg-black/5 dark:bg-white/10 text-black/50 dark:text-white/50 flex items-center justify-center mr-2">
-                        <Icon name="material-symbols:notes-rounded"></Icon>
-                    </div>
-                    <div class="text-sm">{remarkPluginFrontmatter.words} {" " + i18n(I18nKey.wordsCount)}</div>
-                </div>
-                <div class="flex flex-row items-center">
-                    <div class="transition h-6 w-6 rounded-md bg-black/5 dark:bg-white/10 text-black/50 dark:text-white/50 flex items-center justify-center mr-2">
-                        <Icon name="material-symbols:schedule-outline-rounded"></Icon>
-                    </div>
-                    <div class="text-sm">
-                        {remarkPluginFrontmatter.minutes} {" " + i18n(remarkPluginFrontmatter.minutes === 1 ? I18nKey.minuteCount : I18nKey.minutesCount)}
-                    </div>
-                </div>
-            </div>
 
-            <!-- title -->
-            <div class="relative onload-animation">
-                <div
-                    data-pagefind-body data-pagefind-weight="10" data-pagefind-meta="title"
-                    class="transition w-full block font-bold mb-3
-                    text-3xl md:text-[2.25rem]/[2.75rem]
-                    text-black/90 dark:text-white/90
-                    md:before:w-1 before:h-5 before:rounded-md before:bg-[var(--primary)]
-                    before:absolute before:top-[0.75rem] before:left-[-1.125rem]
-                ">
-                    {entry.data.title}
-                </div>
-            </div>
+<TerminalLayout
+	title={entry.data.title}
+	description={entry.data.description}
+	lang={entry.data.lang}
+	setOGTypeArticle={true}
+	active=""
+>
+	<script
+		is:inline
+		slot="head"
+		type="application/ld+json"
+		set:html={JSON.stringify(jsonLd)}
+	/>
 
-            <!-- metadata -->
-            <div class="onload-animation">
-                <PostMetadata
-                        class="mb-5"
-                        published={entry.data.published}
-                        updated={entry.data.updated}
-                        tags={entry.data.tags}
-                        category={entry.data.category}
-                ></PostMetadata>
-                {!entry.data.image && <div class="border-[var(--line-divider)] border-dashed border-b-[1px] mb-5"></div>}
-            </div>
+	<article class="term-window" data-terminal-post>
+		<div class="term-titlebar">
+			<span class="term-dots" aria-hidden="true">
+				<i class="dot dot-red"></i>
+				<i class="dot dot-yellow"></i>
+				<i class="dot dot-green"></i>
+			</span>
+			<span class="term-title">leo@blog: ~/posts/{entry.slug} — cat ./index.md</span>
+			<span class="term-title-extra">
+				{words} chars · {minutes} min
+			</span>
+		</div>
+		<div class="term-body">
+			<p class="term-line">
+				<span class="term-prompt">
+					<span class="term-user">leo@blog</span><span class="term-punct">:</span><span class="term-path">~/posts/{entry.slug}</span><span class="term-punct">$</span>
+				</span>
+				<span class="term-cmd">cat ./index.md</span>
+			</p>
 
-            <!-- always show cover as long as it has one -->
+			<div data-pagefind-body>
+				<header class="term-post-head">
+					<h1 class="term-post-h1" data-pagefind-meta="title">
+						{entry.data.title}
+					</h1>
+					<div class="term-post-meta">
+						<span class="term-meta-item">
+							<span class="term-meta-key">date:</span>
+							<span class="term-meta-val">
+								{formatDateToYYYYMMDD(entry.data.published)}
+							</span>
+						</span>
+						{updated && (
+							<span class="term-meta-item">
+								<span class="term-meta-key">updated:</span>
+								<span class="term-meta-val">
+									{formatDateToYYYYMMDD(updated)}
+								</span>
+							</span>
+						)}
+						<span class="term-meta-item">
+							<span class="term-meta-key">category:</span>
+							<a
+								class="term-meta-val term-meta-val--cat"
+								href={`${url("/archive/")}?category=${encodeURIComponent(
+									entry.data.category || "",
+								)}`}
+							>
+								{category}
+							</a>
+						</span>
+						<span class="term-meta-item">
+							<span class="term-meta-key">tags:</span>
+							{tags.length > 0 ? (
+								tags.map((tag) => (
+									<a
+										class="term-meta-link"
+										href={`${url("/archive/")}?tag=${encodeURIComponent(
+											tag.trim(),
+										)}`}
+									>
+										#{tag.trim()}
+									</a>
+								))
+							) : (
+								<span class="term-meta-val">{i18n(I18nKey.noTags)}</span>
+							)}
+						</span>
+						<span class="term-meta-item">
+							<span class="term-meta-key">wc:</span>
+							<span class="term-meta-val">
+								{words} {i18n(I18nKey.wordsCount)} · {minutes}{" "}
+								{i18n(
+									minutes === 1 ? I18nKey.minuteCount : I18nKey.minutesCount,
+								)}
+							</span>
+						</span>
+					</div>
+				</header>
 
-            {entry.data.image &&
-                <ImageWrapper id="post-cover" src={entry.data.image} basePath={path.join("content/posts/", getDir(entry.id))} class="mb-8 rounded-xl banner-container onload-animation"/>
-            }
+				{tocHeadings.length > 0 && (
+					<details class="term-toc" open>
+						<summary>grep -n '^#' index.md</summary>
+						<nav aria-label="Table of contents">
+							<ol class="term-toc-list">
+								{tocHeadings.map((heading) => (
+									<li>
+										<a
+											class:list={[
+												"term-toc-link",
+												{ "term-toc-link--h3": heading.depth >= 3 },
+											]}
+											href={`#${heading.slug}`}
+										>
+											{heading.text.replace(/\s*#\s*$/, "")}
+										</a>
+									</li>
+								))}
+							</ol>
+						</nav>
+					</details>
+				)}
 
+				<div class="term-prose markdown-content">
+					<Content />
+				</div>
+			</div>
 
-            <Markdown class="mb-6 markdown-content onload-animation">
-                <Content />
-            </Markdown>
+			{licenseConfig.enable && (
+				<aside class="term-license" aria-label="License">
+					<div class="term-license-row">
+						<span class="term-license-key">license:</span>
+						<a href={licenseConfig.url} target="_blank" rel="noopener noreferrer">
+							{licenseConfig.name}
+						</a>
+					</div>
+					<div class="term-license-row">
+						<span class="term-license-key">author:</span>
+						<span class="term-license-val">{profileConfig.name}</span>
+						<span class="term-license-key">published:</span>
+						<span class="term-license-val">
+							{formatDateToYYYYMMDD(entry.data.published)}
+						</span>
+					</div>
+					<div class="term-license-row">
+						<span class="term-license-key">source:</span>
+						<a href={postUrl}>{postUrl}</a>
+					</div>
+				</aside>
+			)}
 
-            {licenseConfig.enable && <License title={entry.data.title} slug={entry.slug} pubDate={entry.data.published} class="mb-6 rounded-xl license-container onload-animation"></License>}
+			<nav class="term-prevnext" aria-label="Post navigation">
+				{entry.data.nextSlug ? (
+					<a
+						class="term-nav-card"
+						href={getPostUrlBySlug(entry.data.nextSlug)}
+					>
+						<span class="term-nav-card-label">← newer post</span>
+						<span class="term-nav-card-title">{entry.data.nextTitle}</span>
+					</a>
+				) : (
+					<span class="term-nav-card term-nav-card--disabled">
+						<span class="term-nav-card-label">← newer post</span>
+						<span class="term-nav-card-title">// none</span>
+					</span>
+				)}
+				{entry.data.prevSlug ? (
+					<a
+						class="term-nav-card term-nav-card--next"
+						href={getPostUrlBySlug(entry.data.prevSlug)}
+					>
+						<span class="term-nav-card-label">older post →</span>
+						<span class="term-nav-card-title">{entry.data.prevTitle}</span>
+					</a>
+				) : (
+					<span class="term-nav-card term-nav-card--disabled term-nav-card--next">
+						<span class="term-nav-card-label">older post →</span>
+						<span class="term-nav-card-title">// none</span>
+					</span>
+				)}
+			</nav>
 
-        </div>
-    </div>
-
-    <div class="flex flex-col md:flex-row justify-between mb-4 gap-4 overflow-hidden w-full">
-        <a href={entry.data.nextSlug ? getPostUrlBySlug(entry.data.nextSlug) : "#"}
-           class:list={["w-full font-bold overflow-hidden active:scale-95", {"pointer-events-none": !entry.data.nextSlug}]}>
-            {entry.data.nextSlug && <div class="btn-card rounded-2xl w-full h-[3.75rem] max-w-full px-4 flex items-center !justify-start gap-4" >
-                <Icon name="material-symbols:chevron-left-rounded" class="text-[2rem] text-[var(--primary)]" />
-                <div class="overflow-hidden transition overflow-ellipsis whitespace-nowrap max-w-[calc(100%_-_3rem)] text-black/75 dark:text-white/75">
-                    {entry.data.nextTitle}
-                </div>
-            </div>}
-        </a>
-
-        <a href={entry.data.prevSlug ? getPostUrlBySlug(entry.data.prevSlug) : "#"}
-           class:list={["w-full font-bold overflow-hidden active:scale-95", {"pointer-events-none": !entry.data.prevSlug}]}>
-            {entry.data.prevSlug && <div class="btn-card rounded-2xl w-full h-[3.75rem] max-w-full px-4 flex items-center !justify-end gap-4">
-                <div class="overflow-hidden transition overflow-ellipsis whitespace-nowrap max-w-[calc(100%_-_3rem)] text-black/75 dark:text-white/75">
-                    {entry.data.prevTitle}
-                </div>
-                <Icon name="material-symbols:chevron-right-rounded" class="text-[2rem] text-[var(--primary)]" />
-            </div>}
-        </a>
-    </div>
-
-</MainGridLayout>
+			<p class="term-back">
+				<a href={url("/archive/")}>cd ~/archive</a>
+				<a href={url("/")}>cd ~</a>
+				<span class="term-dim"># end of file</span>
+			</p>
+		</div>
+	</article>
+</TerminalLayout>

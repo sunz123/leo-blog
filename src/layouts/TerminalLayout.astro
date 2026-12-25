@@ -1,0 +1,177 @@
+---
+import "@fontsource-variable/jetbrains-mono";
+import "katex/dist/katex.css";
+import "../styles/terminal.css";
+import { Icon } from "astro-icon/components";
+import { licenseConfig, profileConfig, siteConfig } from "../config";
+import { defaultFavicons } from "../constants/icon";
+import type { Favicon } from "../types/config";
+import { url } from "../utils/url-utils";
+
+interface Props {
+	title?: string;
+	description?: string;
+	lang?: string;
+	active?: string;
+	setOGTypeArticle?: boolean;
+}
+
+const {
+	title,
+	description,
+	lang,
+	active = "home",
+	setOGTypeArticle = false,
+} = Astro.props;
+
+const pageTitle = title
+	? `${title} - ${siteConfig.title}`
+	: `${siteConfig.title} - ${siteConfig.subtitle}`;
+
+const favicons: Favicon[] =
+	siteConfig.favicon.length > 0 ? siteConfig.favicon : defaultFavicons;
+
+const siteLang = (lang || siteConfig.lang).replace("_", "-");
+const year = new Date().getFullYear();
+
+const navItems = [
+	{ key: "home", label: "~/home", href: url("/"), external: false },
+	{ key: "archive", label: "~/archive", href: url("/archive/"), external: false },
+	{ key: "tags", label: "~/tags", href: url("/tags/"), external: false },
+	{ key: "search", label: "~/search", href: url("/search/"), external: false },
+	{ key: "about", label: "~/about", href: url("/about/"), external: false },
+	{
+		key: "github",
+		label: "~/github",
+		href: "https://github.com/sunz123",
+		external: true,
+	},
+];
+---
+
+<!DOCTYPE html>
+<html lang={siteLang}>
+	<head>
+		<title>{pageTitle}</title>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="description" content={description || pageTitle} />
+		<meta name="author" content={profileConfig.name} />
+		<meta name="theme-color" content="#0a0e14" />
+		<meta name="color-scheme" content="dark" />
+
+		<meta property="og:site_name" content={siteConfig.title} />
+		<meta property="og:url" content={Astro.url} />
+		<meta property="og:title" content={pageTitle} />
+		<meta property="og:description" content={description || pageTitle} />
+		{setOGTypeArticle ? (
+			<meta property="og:type" content="article" />
+		) : (
+			<meta property="og:type" content="website" />
+		)}
+
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta property="twitter:url" content={Astro.url} />
+		<meta property="twitter:title" content={pageTitle} />
+		<meta property="twitter:description" content={description || pageTitle} />
+
+		<meta name="generator" content={Astro.generator} />
+		{favicons.map((favicon) => (
+			<link
+				rel="icon"
+				href={favicon.src.startsWith("/") ? url(favicon.src) : favicon.src}
+				sizes={favicon.sizes}
+				media={favicon.theme && `(prefers-color-scheme: ${favicon.theme})`}
+			/>
+		))}
+
+		<link
+			rel="alternate"
+			type="application/rss+xml"
+			title={profileConfig.name}
+			href={`${Astro.site}rss.xml`}
+		/>
+
+		<slot name="head" />
+	</head>
+	<body>
+		<div class="terminal-page" data-terminal>
+			<div class="terminal-bg" aria-hidden="true"></div>
+
+			<div class="terminal-shell">
+				<header class="terminal-topbar">
+					<a href={url("/")} class="terminal-brand" aria-label={siteConfig.title}>
+						<span class="terminal-brand-mark">λ</span>
+						<span>leo@blog</span><span class="terminal-dim">:~$</span>
+					</a>
+					<nav class="terminal-nav" aria-label="Primary">
+						{navItems.map((item) => (
+							<a
+								href={item.href}
+								target={item.external ? "_blank" : undefined}
+								rel={item.external ? "noopener noreferrer" : undefined}
+								class:list={[
+									"terminal-nav-link",
+									{ active: item.key === active },
+								]}
+							>
+								{item.label}
+								{item.external && (
+									<Icon
+										name="fa6-solid:arrow-up-right-from-square"
+										class="terminal-nav-ext"
+									/>
+								)}
+							</a>
+						))}
+					</nav>
+				</header>
+
+				<main class="terminal-main">
+					<slot />
+				</main>
+
+				<footer class="terminal-footer">
+					<span>© {year} {profileConfig.name}</span>
+					<span class="terminal-dim">·</span>
+					<span>built with Astro</span>
+					<span class="terminal-dim">·</span>
+					<span class="term-green">{licenseConfig.name}</span>
+					<span class="terminal-dim">·</span>
+					<a href={url("/rss.xml")} class="terminal-footer-link">~/rss</a>
+					<span class="terminal-dim">·</span>
+					<a href={url("/sitemap-index.xml")} class="terminal-footer-link">
+						~/sitemap
+					</a>
+					<span class="terminal-dim">·</span>
+					<a href={url("/archive/")} class="terminal-footer-link">~/archive</a>
+				</footer>
+			</div>
+		</div>
+
+		<script is:inline>
+			document.addEventListener("click", function (e) {
+				var target = e.target;
+				if (!target || !target.closest) return;
+				var btn = target.closest(".copy-btn");
+				if (!btn) return;
+				var pre = btn.closest("pre");
+				var codeEl = pre ? pre.querySelector("code") : null;
+				if (!codeEl) return;
+				var code = Array.from(codeEl.querySelectorAll(".code"))
+					.map(function (el) {
+						return el.textContent || "";
+					})
+					.join("\n");
+				if (navigator.clipboard && code) {
+					navigator.clipboard.writeText(code);
+				}
+				btn.classList.add("success");
+				if (btn._copyTimer) clearTimeout(btn._copyTimer);
+				btn._copyTimer = setTimeout(function () {
+					btn.classList.remove("success");
+				}, 1200);
+			});
+		</script>
+	</body>
+</html>

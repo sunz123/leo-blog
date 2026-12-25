@@ -1,0 +1,235 @@
+---
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import { getPostUrlBySlug, url } from "@utils/url-utils";
+import { formatDateToYYYYMMDD } from "@utils/date-utils";
+import type { CollectionEntry } from "astro:content";
+
+interface Props {
+	posts: CollectionEntry<"posts">[];
+}
+
+const { posts } = Astro.props;
+
+type Row = {
+	title: string;
+	url: string;
+	date: string;
+	category: string;
+	uncategorized: boolean;
+	tags: string[];
+	description: string;
+	minutes: number;
+	words: number;
+};
+
+const rows: Row[] = posts.map((post) => {
+	const words = (post.body ?? "").replace(/\s+/g, "").length;
+	return {
+		title: post.data.title,
+		url: getPostUrlBySlug(post.slug),
+		date: formatDateToYYYYMMDD(new Date(post.data.published)),
+		category: post.data.category || i18n(I18nKey.uncategorized),
+		uncategorized: !post.data.category,
+		tags: post.data.tags ?? [],
+		description: post.data.description ?? "",
+		minutes: Math.max(1, Math.round(words / 400)),
+		words,
+	};
+});
+
+// group by publication year, newest first
+const yearMap = new Map<number, Row[]>();
+for (const [i, post] of posts.entries()) {
+	const year = new Date(post.data.published).getFullYear();
+	const row = rows[i];
+	if (!yearMap.has(year)) yearMap.set(year, []);
+	yearMap.get(year)?.push(row);
+}
+const groups = [...yearMap.entries()]
+	.sort((a, b) => b[0] - a[0])
+	.map(([year, items]) => ({ year, items }));
+
+let counter = 0;
+const tagCount = new Set(rows.flatMap((r) => r.tags)).size;
+---
+
+<section class="term-window" data-archive-window>
+	<div class="term-titlebar">
+		<span class="term-dots" aria-hidden="true">
+			<i class="dot dot-red"></i>
+			<i class="dot dot-yellow"></i>
+			<i class="dot dot-green"></i>
+		</span>
+		<span class="term-title">/archive — find posts/ -type f | sort -r</span>
+		<span class="term-title-extra">{posts.length} entries</span>
+	</div>
+	<div class="term-body term-archive">
+		<p class="term-line">
+			<span class="term-prompt">
+				<span class="term-user">leo@blog</span><span class="term-punct">:</span><span class="term-path">~/archive</span><span class="term-punct">$</span>
+			</span>
+			<span class="term-cmd">tree ./posts --sort=date --show-tags</span>
+		</p>
+		<p class="term-out term-list-head">
+			<span class="term-dim">#</span> <span class="term-green">DATE</span>
+			<span class="term-dim">/</span> <span class="term-green">TITLE</span>
+			<span class="term-dim">/</span> <span class="term-green">CATEGORY</span>
+			<span class="term-dim">/</span> <span class="term-green">TAGS</span>
+		</p>
+
+		<p
+			class="term-out term-filter-line"
+			data-archive-filter
+			data-filter-tag=""
+			data-filter-category=""
+			hidden
+		>
+			<span class="term-dim"># filter:</span>
+			<span data-archive-filter-label></span>
+			<a class="term-filter-chip" href={url("/archive/")}>
+				clear ×
+			</a>
+		</p>
+
+		{groups.map((group) => (
+			<div class="term-year" data-archive-year>
+				<p class="term-year-head">
+					<span class="term-green">├── {group.year}/</span>
+					<span class="term-year-count">
+						{group.items.length}{" "}
+						{i18n(
+							group.items.length === 1
+								? I18nKey.postCount
+								: I18nKey.postsCount,
+						)}
+					</span>
+				</p>
+				<ol class="term-post-list">
+					{group.items.map((row) => (
+						<li
+							class="term-post-item term-archive-item"
+							data-archive-item
+							data-tags={JSON.stringify(row.tags.map((t) => t.toLowerCase()))}
+							data-category={row.category.toLowerCase()}
+							data-uncategorized={row.uncategorized ? "true" : "false"}
+						>
+							<a href={row.url} class="term-post-link">
+								<span class="term-post-index">
+									[{String(++counter).padStart(2, "0")}]
+								</span>
+								<span class="term-post-date">{row.date}</span>
+								<span class="term-post-title">{row.title}</span>
+								<span class="term-post-cat">{row.category}</span>
+								<span class="term-post-meta">
+									{row.words > 0
+										? `${row.minutes} min · ${row.words} chars`
+										: `${row.minutes} min`}
+								</span>
+								<span class="term-post-arrow" aria-hidden="true">→</span>
+							</a>
+							{(row.description || row.tags.length > 0) && (
+								<p class="term-post-sub">
+									{row.description && (
+										<span class="term-post-desc">{row.description}</span>
+									)}
+									{row.tags.map((tag) => (
+										<a
+											class="term-tag"
+											href={`${url("/archive/")}?tag=${encodeURIComponent(tag)}`}
+										>
+											#{tag}
+										</a>
+									))}
+								</p>
+							)}
+						</li>
+					))}
+				</ol>
+			</div>
+		))}
+
+		<p class="term-out term-empty" data-archive-empty hidden>
+			grep: no posts matched — try another tag or category.
+		</p>
+
+		<p class="term-line term-list-foot">
+			<span class="term-prompt">
+				<span class="term-user">leo@blog</span><span class="term-punct">:</span><span class="term-path">~/archive</span><span class="term-punct">$</span>
+			</span>
+			<span class="term-dim">
+				echo "{posts.length} posts / {tagCount} tags" && exit 0
+			</span>
+			<span class="term-cursor" aria-hidden="true"></span>
+		</p>
+	</div>
+</section>
+
+<script>
+	function applyArchiveFilter() {
+		const params = new URLSearchParams(window.location.search);
+		const tag = (params.get("tag") || "").trim().toLowerCase();
+		const category = (params.get("category") || "").trim().toLowerCase();
+		const uncategorized = params.get("uncategorized") === "true";
+
+		const filterLine = document.querySelector<HTMLElement>(
+			"[data-archive-filter]",
+		);
+		const filterLabel = document.querySelector<HTMLElement>(
+			"[data-archive-filter-label]",
+		);
+		const items = Array.from(
+			document.querySelectorAll<HTMLElement>("[data-archive-item]"),
+		);
+		const years = Array.from(
+			document.querySelectorAll<HTMLElement>("[data-archive-year]"),
+		);
+		const empty = document.querySelector<HTMLElement>("[data-archive-empty]");
+
+		if (!tag && !category && !uncategorized) {
+			if (filterLine) filterLine.hidden = true;
+			for (const item of items) item.hidden = false;
+			for (const year of years) year.hidden = false;
+			if (empty) empty.hidden = true;
+			return;
+		}
+
+		let shown = 0;
+		for (const item of items) {
+			let tags: string[] = [];
+			try {
+				tags = JSON.parse(item.dataset.tags || "[]");
+			} catch {
+				tags = [];
+			}
+			const itemCategory = item.dataset.category || "";
+			let match = true;
+			if (tag) match = match && tags.includes(tag);
+			if (category) match = match && itemCategory === category;
+			if (uncategorized) match = match && item.dataset.uncategorized === "true";
+			item.hidden = !match;
+			if (match) shown++;
+		}
+
+		for (const year of years) {
+			const anyVisible = Array.from(
+				year.querySelectorAll<HTMLElement>("[data-archive-item]"),
+			).some((el) => !el.hidden);
+			year.hidden = !anyVisible;
+		}
+
+		const parts: string[] = [];
+		if (tag) parts.push(`tag=#${tag}`);
+		if (category) parts.push(`category=${category}`);
+		if (uncategorized) parts.push("uncategorized");
+		const query = parts.join(" & ");
+		if (filterLabel) {
+			filterLabel.textContent = `grep posts/ "${query}" → ${shown} match${shown === 1 ? "" : "es"}`;
+		}
+		if (filterLine) filterLine.hidden = false;
+		if (empty) empty.hidden = shown > 0;
+	}
+
+	applyArchiveFilter();
+	document.addEventListener("astro:page-load", applyArchiveFilter);
+</script>

@@ -1,0 +1,84 @@
+---
+import TerminalLayout from "@layouts/TerminalLayout.astro";
+import { getCategoryList, getTagList } from "@utils/content-utils";
+import { url } from "@utils/url-utils";
+
+const tags = await getTagList();
+const categories = await getCategoryList();
+---
+
+<TerminalLayout
+	title="Tags & Categories"
+	description="Leo's Blog — tags and categories"
+	active="tags"
+>
+	<section class="term-window" aria-label="Tags">
+		<div class="term-titlebar">
+			<span class="term-dots" aria-hidden="true">
+				<i class="dot dot-red"></i>
+				<i class="dot dot-yellow"></i>
+				<i class="dot dot-green"></i>
+			</span>
+			<span class="term-title">~/tags — ls ./tags</span>
+			<span class="term-title-extra">{tags.length} tags</span>
+		</div>
+		<div class="term-body">
+			<p class="term-line">
+				<span class="term-prompt">
+					<span class="term-user">leo@blog</span><span class="term-punct">:</span><span class="term-path">~/tags</span><span class="term-punct">$</span>
+				</span>
+				<span class="term-cmd">ls -la ./tags | sort</span>
+			</p>
+			<div class="term-cloud">
+				{tags.length === 0 && <span class="term-dim">// no tags yet</span>}
+				{tags.map((tag) => (
+					<a
+						class="term-cloud-item"
+						href={`${url("/archive/")}?tag=${encodeURIComponent(tag.name)}`}
+					>
+						#{tag.name}
+						<span class="term-cloud-count">({tag.count})</span>
+					</a>
+				))}
+			</div>
+		</div>
+	</section>
+
+	<section class="term-window" aria-label="Categories">
+		<div class="term-titlebar">
+			<span class="term-dots" aria-hidden="true">
+				<i class="dot dot-red"></i>
+				<i class="dot dot-yellow"></i>
+				<i class="dot dot-green"></i>
+			</span>
+			<span class="term-title">~/categories — ls ./categories</span>
+			<span class="term-title-extra">{categories.length} categories</span>
+		</div>
+		<div class="term-body">
+			<p class="term-line">
+				<span class="term-prompt">
+					<span class="term-user">leo@blog</span><span class="term-punct">:</span><span class="term-path">~/categories</span><span class="term-punct">$</span>
+				</span>
+				<span class="term-cmd">ls -la ./categories/</span>
+			</p>
+			<div class="term-cloud">
+				{categories.length === 0 && (
+					<span class="term-dim">// no categories yet</span>
+				)}
+				{categories.map((c) => (
+					<a class="term-cloud-item term-cloud-item--cat" href={c.url}>
+						{c.name}/
+						<span class="term-cloud-count">({c.count})</span>
+					</a>
+				))}
+			</div>
+			<p class="term-line term-list-foot">
+				<span class="term-prompt">
+					<span class="term-user">leo@blog</span><span class="term-punct">:</span><span class="term-path">~/tags</span><span class="term-punct">$</span>
+				</span>
+				<span class="term-dim">echo "pick a tag to filter ~/archive"</span>
+				<span class="term-cursor" aria-hidden="true"></span>
+			</p>
+		</div>
+	</section>
+</TerminalLayout>
